@@ -16,15 +16,15 @@ import java.time.LocalDateTime;
 
 public class StatusMaster {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "ID", nullable = false)
-    private Long id;
+    //@Id
+    //@GeneratedValue(strategy = GenerationType.IDENTITY)
+    //@Column(name = "ID", nullable = false)
+   // private Long id;
 
-    @Column(name = "STATUS", length = 100)
-    private String status;
+   // @Column(name = "STATUS", length = 100)
+   // private String status;
 
-    @Column(name = "STAGE", length = 100, nullable = false)
+   /// @Column(name = "STAGE", length = 100, nullable = false)
     private String stage;
 
     @Column(name = "ISACTIVE", nullable = false)
