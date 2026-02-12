@@ -1,0 +1,232 @@
+@Service
+@Transactional
+public class RequesterService {
+
+    private final RawRequestsRepository rawRepo;
+    private final CityMasterRepository cityRepo;
+    private final RequesterRepository requesterRepo;
+    private final RequestYRepository requestYRepo;
+    private final RequestPYRepository requestPYRepo;
+    private final ActionsYRepository actionRepo;
+    private final CpioMasterRepository cpioRepo;
+
+    public RequesterService(RawRequestsRepository rawRepo,
+                            CityMasterRepository cityRepo,
+                            RequesterRepository requesterRepo,
+                            RequestYRepository requestYRepo,
+                            RequestPYRepository requestPYRepo,
+                            ActionsYRepository actionRepo,
+                            CpioMasterRepository cpioRepo) {
+        this.rawRepo = rawRepo;
+        this.cityRepo = cityRepo;
+        this.requesterRepo = requesterRepo;
+        this.requestYRepo = requestYRepo;
+        this.requestPYRepo = requestPYRepo;
+        this.actionRepo = actionRepo;
+        this.cpioRepo = cpioRepo;
+    }
+
+    // ================= SCHEDULER ENTRY =================
+    public void processRawRequests() {
+
+        List<RawRequests> raws = rawRepo.findAll();
+
+        for (RawRequests raw : raws) {
+
+            if (raw.getRegNo() == null) {
+                continue;
+            }
+
+            // 1️⃣ REQUESTER (uses CITY)
+            Requester requester = mapToRequester(raw);
+            requesterRepo.save(requester);
+
+            long slashCount =
+                    raw.getRegNo().chars().filter(ch -> ch == '/').count();
+
+            // 2️⃣ REQUESTY (4 slashes)
+            if (slashCount == 4) {
+                RequestY ry = mapToRequestY(raw, requester);
+                requestYRepo.save(ry);
+            }
+
+            // 3️⃣ REQUESTPY (5 slashes)
+            if (slashCount == 5) {
+                RequestPY rpy = mapToRequestPY(raw, requester);
+                requestPYRepo.save(rpy);
+            }
+
+            // 4️⃣ ACTIONSY
+            ActionsY action = mapToActionsY(raw);
+            actionRepo.save(action);
+        }
+    }
+
+    // ================= REQUESTER =================
+    private Requester mapToRequester(RawRequests raw) {
+
+        List<Requester> existing =
+                requesterRepo.findByEmail(raw.getEmail());
+
+        Requester r = existing.isEmpty()
+                ? new Requester()
+                : existing.get(0);
+
+        r.setFullName(raw.getFullName());
+        r.setGender(raw.getGender());
+        r.setEmail(raw.getEmail());
+        r.setCountry(raw.getCountry());
+        r.setCitizenship(raw.getCitizen());
+        r.setAddress(raw.getOtherPhone());
+        r.setBpl(raw.getBpl());
+        r.setMobileNo(raw.getMobileNo());
+        r.setLocationStatus(raw.getLocationStatus());
+        r.setEducationStatus(null);
+
+        // CITY lookup ONLY for requester
+        if (raw.getState() != null) {
+            cityRepo.findByCity(raw.getState())
+                    .stream()
+                    .findFirst()
+                    .ifPresent(r::setCityMaster);
+        }
+
+        r.setState(raw.getState());
+        r.setCreatedOn(raw.getCreatedOn());
+        r.setModifiedOn(raw.getModifiedOn());
+        r.setModifiedBy(null);
+        r.setYear(
+                raw.getRequestYear() != null
+                        ? raw.getRequestYear().toString()
+                        : null
+        );
+
+        return r;
+    }
+
+    // ================= REQUESTY =================
+    private RequestY mapToRequestY(RawRequests raw, Requester requester) {
+
+        RequestY ry = requestYRepo.findByRegNo(raw.getRegNo())
+                .stream()
+                .findFirst()
+                .orElse(new RequestY());
+
+        ry.setRegNo(raw.getRegNo());
+        ry.setHexRegNo(raw.getHexRegNo());
+        ry.setSubjectContent(raw.getSubjectContent());
+        ry.setCurrentStatusId(raw.getCurrentStatusId());
+        ry.setReceiptDate(raw.getReceiptDate());
+        ry.setAmount(
+                raw.getAmount() != null
+                        ? BigDecimal.valueOf(raw.getAmount())
+                        : BigDecimal.ZERO
+        );
+        ry.setRequestLanguage(raw.getRequestLanguage());
+        ry.setReplyText(raw.getReplyText());
+        ry.setLetterNo(raw.getLetterNo());
+        ry.setLetterDate(raw.getLetterDate());
+        ry.setReceiptType(raw.getReceiptType());
+        ry.setRequestYear(raw.getRequestYear());
+        ry.setRequestMonth(raw.getRequestMonth());
+        ry.setPaymentMode(raw.getPaymentMode());
+        ry.setLibertyConcert(raw.getLibertyConcert());
+        ry.setPioNumber(raw.getPioNumber());
+        ry.setClosingDate(raw.getClosingDate());
+        ry.setPendancyInDays(raw.getPendancyInDays());
+        ry.setHasAttachments(null);
+
+        // CPIO
+        if (raw.getConcernedCpio() != null) {
+            CpioMaster cpio =
+                    cpioRepo.findByCpioName(raw.getConcernedCpio());
+            ry.setCpioId(cpio != null ? cpio.getCpioId() : null);
+        }
+
+        ry.setRequester(requester);
+        ry.setCreatedOn(raw.getCreatedOn());
+        ry.setModifiedOn(raw.getModifiedOn());
+        ry.setModifiedBy(null);
+        ry.setYear(
+                raw.getRequestYear() != null
+                        ? raw.getRequestYear().toString()
+                        : null
+        );
+
+        return ry;
+    }
+
+    // ================= REQUESTPY =================
+    private RequestPY mapToRequestPY(RawRequests raw, Requester requester) {
+
+        RequestPY py = requestPYRepo.findByRegNo(raw.getRegNo())
+                .stream()
+                .findFirst()
+                .orElse(new RequestPY());
+
+        py.setRegNo(raw.getRegNo());
+        py.setHexRegNo(raw.getHexRegNo());
+        py.setSubjectContent(raw.getSubjectContent());
+        py.setCurrentStatusId(raw.getCurrentStatusId());
+        py.setReceiptDate(raw.getReceiptDate());
+        py.setAmount(
+                raw.getAmount() != null
+                        ? BigDecimal.valueOf(raw.getAmount())
+                        : BigDecimal.ZERO
+        );
+        py.setRequestLanguage(raw.getRequestLanguage());
+        py.setReplyText(raw.getReplyText());
+        py.setLetterNo(raw.getLetterNo());
+        py.setLetterDate(raw.getLetterDate());
+        py.setReceiptType(raw.getReceiptType());
+        py.setRequestYear(raw.getRequestYear());
+        py.setRequestMonth(raw.getRequestMonth());
+        py.setPaymentMode(raw.getPaymentMode());
+        py.setLibertyConcert(raw.getLibertyConcert());
+        py.setPioNumber(raw.getPioNumber());
+        py.setClosingDate(raw.getClosingDate());
+        py.setPendancyInDays(raw.getPendancyInDays());
+        py.setHasAttachments(null);
+
+        // ✅ CPIO_ID (CORRECT FIELD)
+        if (raw.getConcernedCpio() != null) {
+            CpioMaster cpio =
+                    cpioRepo.findByCpioName(raw.getConcernedCpio());
+            py.setCpioId(cpio != null ? cpio.getCpioId() : null);
+        }
+
+        py.setRequester(requester);
+        py.setCreatedOn(raw.getCreatedOn());
+        py.setModifiedOn(raw.getModifiedOn());
+        py.setModifiedBy(null);
+        py.setYear(
+                raw.getRequestYear() != null
+                        ? raw.getRequestYear().toString()
+                        : null
+        );
+
+        return py;
+    }
+
+    // ================= ACTIONSY =================
+    private ActionsY mapToActionsY(RawRequests raw) {
+
+        ActionsY ac = actionRepo.findByRegNo(raw.getRegNo())
+                .stream()
+                .findFirst()
+                .orElse(new ActionsY());
+
+        ac.setRegNo(raw.getRegNo());
+        ac.setActionFromStatus(ac.getActionToStatus());
+        ac.setActionToStatus(raw.getCurrentStatusId());
+        ac.setCreatedOn(raw.getCreatedOn());
+        ac.setModifiedOn(raw.getModifiedOn());
+        ac.setYear(
+                raw.getRequestYear() != null
+                        ? raw.getRequestYear().toString()
+                        : null
+        );
+
+        return ac;
+    }
+}
